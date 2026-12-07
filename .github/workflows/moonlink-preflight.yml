@@ -1,0 +1,54 @@
+name: MoonLink build environment check
+
+on:
+  push:
+    paths:
+      - '.github/workflows/moonlink-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Fetch upstream release source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: rustdesk/rustdesk
+          ref: '1.5.4'
+          persist-credentials: false
+          submodules: false
+          path: upstream
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: false
+      - name: Check tooling
+        shell: bash
+        run: |
+          flutter --version
+          dart --version
+          rustc --version
+          cargo --version
+          java -version
+          python --version
+      - name: Verify theme integration points
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s = Path('upstream/flutter/lib/main.dart').read_text(encoding='utf-8')
+          assert s.count("import 'common.dart';") == 1
+          assert s.count('MyTheme.lightTheme,') == 2
+          assert s.count('MyTheme.darkTheme,') == 2
+          print('Theme integration points verified; no app packages built.')
+          PY
